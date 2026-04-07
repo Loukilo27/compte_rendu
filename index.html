@@ -676,25 +676,45 @@ function initSpeech() {
     document.getElementById('micBtn').disabled = true;
     return;
   }
+  
   recognition = new SR();
   recognition.lang = 'fr-FR';
-  recognition.continuous = true;
-  recognition.interimResults = true;
+  recognition.continuous = true; // Garde le micro ouvert
+  recognition.interimResults = true; // Permet de voir le texte s'écrire en direct
 
   recognition.onresult = (e) => {
-    let interim = '';
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const t = e.results[i][0].transcript;
-      if (e.results[i].isFinal) { accumulated += t + ' '; }
-      else { interim = t; }
+    let interimTranscript = '';
+    
+    // On boucle sur tous les résultats depuis le début de la session actuelle
+    for (let i = e.resultIndex; i < e.results.length; ++i) {
+      if (e.results[i].isFinal) {
+        // Si le mot est définitif, on l'ajoute au texte principal
+        const finalChunk = e.results[i][0].transcript;
+        accumulated += finalChunk + ' ';
+      } else {
+        // Sinon, on le stocke dans le tampon temporaire
+        interimTranscript += e.results[i][0].transcript;
+      }
     }
-    document.getElementById('liveBox').textContent = accumulated + interim;
+
+    // Affichage dans la zone de texte en direct
+    // On affiche le texte validé + ce qui est en train d'être dit
+    document.getElementById('liveBox').textContent = interimTranscript;
+    
+    // On met à jour le textarea au fur et à mesure avec le texte validé
+    const ta = document.getElementById('f-cr');
+    ta.value = accumulated.trim() + (interimTranscript ? '\n[... ' + interimTranscript + ']' : '');
   };
 
   recognition.onend = () => {
+    // Si l'utilisateur n'a pas appuyé sur STOP, on relance
+    // Mais on ne rajoute PAS le texte une deuxième fois ici
     if (isRecording) {
-      // Auto-restart if still recording (mais on évite de le faire si erreur de permission)
-      try { recognition.start(); } catch(e) { finishRecording(); }
+      try { 
+        recognition.start(); 
+      } catch(e) { 
+        console.log("Relance du micro...");
+      }
     } else {
       finishRecording();
     }
@@ -702,15 +722,9 @@ function initSpeech() {
 
   recognition.onerror = (e) => {
     if (e.error === 'no-speech') return;
-    
-    // Message clair si le micro est bloqué
     if (e.error === 'not-allowed') {
-       showToast('⚠️ Accès au micro refusé ou impossible (nécessite HTTPS)', true);
-    } else {
-       showToast('Erreur mic: ' + e.error, true);
+       showToast('⚠️ Micro bloqué. Vérifiez les réglages HTTPS.', true);
     }
-    
-    // On force l'arrêt
     isRecording = false; 
     finishRecording();
   };
@@ -725,20 +739,19 @@ function startRecording() {
   if (!recognition) return;
   
   try { 
-    // On essaie de démarrer le micro AVANT de changer l'interface
+    // On réinitialise la session de dictée
+    accumulated = document.getElementById('f-cr').value; 
+    if (accumulated.length > 0) accumulated += ' '; 
+    
     recognition.start(); 
     
-    accumulated = '';
     isRecording = true;
-    const lb = document.getElementById('liveBox');
-    lb.textContent = '';
-    lb.classList.add('visible');
+    document.getElementById('liveBox').textContent = '';
+    document.getElementById('liveBox').classList.add('visible');
     document.getElementById('micBtn').classList.add('recording');
     document.getElementById('micBtn').textContent = '⏹️';
-    document.getElementById('micHint').textContent = '● Dictée en cours… Appuyer pour arrêter';
-    document.getElementById('micHint').classList.add('recording-text');
+    document.getElementById('micHint').textContent = '● Dictée en cours…';
   } catch(e) {
-    showToast("Impossible de lancer la dictée (Vérifiez les permissions)", true);
     finishRecording();
   }
 }
@@ -749,17 +762,15 @@ function stopRecording() {
 }
 
 function finishRecording() {
+  isRecording = false;
   document.getElementById('micBtn').classList.remove('recording');
   document.getElementById('micBtn').textContent = '🎙️';
   document.getElementById('micHint').textContent = 'Appuyer pour dicter';
-  document.getElementById('micHint').classList.remove('recording-text');
   document.getElementById('liveBox').classList.remove('visible');
-  if (accumulated.trim()) {
-    const ta = document.getElementById('f-cr');
-    ta.value = (ta.value ? ta.value + '\n' : '') + accumulated.trim();
-    accumulated = '';
-    showToast('Texte ajouté ✓');
-  }
+  
+  // Nettoyage final du texte (enlever les balises de prévisualisation)
+  const ta = document.getElementById('f-cr');
+  ta.value = accumulated.trim();
 }
 
 // ══════════════════════════════════════
