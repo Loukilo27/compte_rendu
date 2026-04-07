@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a2e1a">
+<title>Compte Rendu Terrain</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:wght@300;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1a0f;
+    --bg2: #162016;
+    --bg3: #1e2e1e;
+    --card: #1a2a1a;
+    --border: #2d422d;
+    --green: #4caf50;
+    --green-light: #81c784;
+    --green-dim: #2d5a2d;
+    --amber: #ffb300;
+    --red: #ef5350;
+    --text: #e8f0e8;
+    --text-dim: #7a9a7a;
+    --text-muted: #4a6a4a;
+    --mono: 'DM Mono', monospace;
+    --serif: 'Fraunces', Georgia, serif;
+    --r: 10px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.5);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: var(--mono);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 16px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header h1 {
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: 1.2rem;
+    color: var(--green-light);
+    letter-spacing: -0.02em;
+  }
+  .header .sub {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .count-badge {
+    background: var(--green-dim);
+    color: var(--green-light);
+    font-size: 0.7rem;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+
+  /* ── TABS ── */
+  .tabs {
+    display: flex;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    flex: 1;
+    padding: 12px 8px;
+    text-align: center;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+  }
+  .tab.active {
+    color: var(--green-light);
+    border-bottom-color: var(--green);
+    background: rgba(76, 175, 80, 0.06);
+  }
+
+  /* ── VIEWS ── */
+  .view { display: none; padding: 16px; }
+  .view.active { display: block; }
+
+  /* ── FORM FIELDS ── */
+  .field-group { margin-bottom: 14px; }
+  label {
+    display: block;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+  input[type="text"], input[type="date"], textarea {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.95rem;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    -webkit-appearance: none;
+  }
+  input:focus, textarea:focus {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(76,175,80,0.15);
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.7) sepia(1) hue-rotate(80deg);
+  }
+  textarea {
+    min-height: 140px;
+    resize: vertical;
+    line-height: 1.6;
+  }
+
+  /* ── MIC BUTTON ── */
+  .mic-zone {
+    margin: 8px 0 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .mic-btn {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    border: 3px solid var(--green-dim);
+    background: var(--card);
+    color: var(--green-light);
+    font-size: 2rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    box-shadow: var(--shadow);
+    position: relative;
+  }
+  .mic-btn.recording {
+    border-color: var(--red);
+    background: rgba(239, 83, 80, 0.12);
+    color: var(--red);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239,83,80,0.4); }
+    50% { box-shadow: 0 0 0 14px rgba(239,83,80,0); }
+  }
+  .mic-hint {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    text-align: center;
+  }
+  .mic-hint.recording-text { color: var(--red); }
+
+  /* ── LIVE TRANSCRIPT ── */
+  .live-box {
+    background: var(--bg3);
+    border: 1px dashed var(--border);
+    border-radius: var(--r);
+    padding: 12px 14px;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    min-height: 48px;
+    line-height: 1.6;
+    margin-bottom: 10px;
+    font-style: italic;
+    display: none;
+  }
+  .live-box.visible { display: block; }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 14px;
+    border-radius: var(--r);
+    border: none;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.18s;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .btn-primary {
+    background: var(--green);
+    color: #0a1a0a;
+  }
+  .btn-primary:hover, .btn-primary:active { background: var(--green-light); }
+  .btn-secondary {
+    background: var(--bg3);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+  .btn-danger {
+    background: rgba(239,83,80,0.12);
+    color: var(--red);
+    border: 1px solid rgba(239,83,80,0.3);
+  }
+  .btn-amber {
+    background: rgba(255,179,0,0.12);
+    color: var(--amber);
+    border: 1px solid rgba(255,179,0,0.3);
+  }
+  .btn + .btn { margin-top: 10px; }
+  .btn-row { display: flex; gap: 10px; }
+  .btn-row .btn { flex: 1; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── DIVIDER ── */
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 20px 0;
+  }
+
+  /* ── REVIEW PANEL ── */
+  .review-panel {
+    background: var(--card);
+    border: 1px solid var(--green-dim);
+    border-radius: var(--r);
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .review-panel h3 {
+    font-family: var(--serif);
+    font-size: 1rem;
+    color: var(--green-light);
+    margin-bottom: 12px;
+  }
+  .review-row {
+    display: flex;
+    margin-bottom: 8px;
+    gap: 8px;
+    font-size: 0.82rem;
+  }
+  .review-key {
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    min-width: 80px;
+    font-size: 0.7rem;
+    padding-top: 2px;
+  }
+  .review-val { color: var(--text); flex: 1; }
+  .review-cr {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: 0.85rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+
+  /* ── REPORT LIST ── */
+  .search-bar {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    padding: 11px 14px;
+    width: 100%;
+    margin-bottom: 14px;
+    outline: none;
+  }
+  .search-bar:focus { border-color: var(--green); }
+  .report-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 14px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .report-card:hover, .report-card:active { border-color: var(--green-dim); }
+  .report-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 6px;
+  }
+  .report-card-name {
+    font-family: var(--serif);
+    font-size: 1rem;
+    color: var(--text);
+    font-weight: 600;
+  }
+  .report-card-date {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+  }
+  .report-card-parcelle {
+    font-size: 0.75rem;
+    color: var(--green-light);
+    margin-bottom: 6px;
+  }
+  .report-card-preview {
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .empty-state {
+    text-align: center;
+    padding: 48px 16px;
+    color: var(--text-muted);
+  }
+  .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+  .empty-state p { font-size: 0.82rem; line-height: 1.6; }
+
+  /* ── DETAIL VIEW ── */
+  .detail-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .back-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-dim);
+    font-size: 1.2rem;
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .detail-title {
+    font-family: var(--serif);
+    font-size: 1.3rem;
+    color: var(--green-light);
+  }
+  .meta-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .chip {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+  }
+  .chip span { color: var(--green-light); }
+  .cr-text {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 16px;
+    font-size: 0.88rem;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    margin-bottom: 16px;
+  }
+
+  /* ── EXPORT / SETTINGS ── */
+  .section-title {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .info-box {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 14px;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    line-height: 1.7;
+    margin-bottom: 14px;
+  }
+  .info-box strong { color: var(--green-light); }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--green);
+    color: #0a1a0a;
+    font-size: 0.8rem;
+    font-weight: 500;
+    padding: 10px 22px;
+    border-radius: 30px;
+    z-index: 999;
+    transition: transform 0.3s ease;
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.error { background: var(--red); color: #fff; }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 200;
+    align-items: flex-end;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--bg2);
+    border-radius: 16px 16px 0 0;
+    border-top: 1px solid var(--border);
+    padding: 20px 16px 32px;
+    width: 100%;
+    max-height: 90dvh;
+    overflow-y: auto;
+  }
+  .modal h2 {
+    font-family: var(--serif);
+    font-size: 1.15rem;
+    color: var(--text);
+    margin-bottom: 16px;
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>📋 Terrain</h1>
+    <div class="sub">Compte Rendu</div>
+  </div>
+  <div class="count-badge" id="totalBadge">0 rapport(s)</div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('nouveau')">✏️ Nouveau</div>
+  <div class="tab" onclick="switchTab('rapports')">📁 Rapports</div>
+  <div class="tab" onclick="switchTab('export')">📤 Export</div>
+</div>
+
+<!-- ══════════════════════════════════════
+     VUE : NOUVEAU RAPPORT
+══════════════════════════════════════ -->
+<div class="view active" id="view-nouveau">
+
+  <div class="field-group">
+    <label>👤 Nom / Opérateur</label>
+    <input type="text" id="f-nom" placeholder="Ex: Jean Dupont" autocomplete="name">
+  </div>
+  <div class="field-group">
+    <label>🗺️ Parcelle</label>
+    <input type="text" id="f-parcelle" placeholder="Ex: P12 — Les Grandes Terres">
+  </div>
+  <div class="field-group">
+    <label>📅 Date</label>
+    <input type="date" id="f-date">
+  </div>
+
+  <hr class="divider">
+
+  <label>🎙️ Compte Rendu — Dicter</label>
+  <div class="mic-zone">
+    <button class="mic-btn" id="micBtn" onclick="toggleRecording()">🎙️</button>
+    <div class="mic-hint" id="micHint">Appuyer pour dicter</div>
+  </div>
+
+  <div class="live-box" id="liveBox"></div>
+
+  <div class="field-group">
+    <label>📝 Texte du compte rendu (éditable)</label>
+    <textarea id="f-cr" placeholder="Le texte dicté apparaît ici. Vous pouvez aussi écrire directement."></textarea>
+  </div>
+
+  <button class="btn btn-amber" onclick="showReview()">👁️ Relire avant d'enregistrer</button>
+  <button class="btn btn-secondary" onclick="clearForm()">🗑️ Effacer le formulaire</button>
+</div>
+
+<!-- ══════════════════════════════════════
+     VUE : LISTE DES RAPPORTS
+══════════════════════════════════════ -->
+<div class="view" id="view-rapports">
+  <input class="search-bar" id="searchBar" type="text" placeholder="🔍 Rechercher par nom, parcelle…" oninput="renderList()">
+  <div id="reportList"></div>
+</div>
+
+<!-- ══════════════════════════════════════
+     VUE : EXPORT
+══════════════════════════════════════ -->
+<div class="view" id="export-view" id="view-export">
+  <div class="section-title">Exporter tous les rapports</div>
+  <div class="info-box">
+    <strong>CSV (Tableur)</strong> — Ouvre dans Excel, LibreOffice, Google Sheets.<br>
+    Colonnes : Nom · Parcelle · Date · Compte Rendu.
+  </div>
+  <button class="btn btn-primary" onclick="exportAllCSV()">📊 Exporter tout en CSV</button>
+  <button class="btn btn-secondary" style="margin-top:10px" onclick="exportAllTXT()">📄 Exporter tout en TXT</button>
+
+  <hr class="divider">
+  <div class="section-title">Informations</div>
+  <div class="info-box">
+    • Les rapports sont stockés <strong>localement</strong> sur votre téléphone.<br>
+    • Pour transférer sur PC : envoyez-vous le fichier par <strong>e-mail</strong> ou câble USB.<br>
+    • Pour installer l'app : dans Chrome, appuyez sur <strong>⋮ → Ajouter à l'écran d'accueil</strong>.<br>
+    • La dictée vocale nécessite <strong>Chrome</strong> et une connexion Internet (API Google).
+  </div>
+
+  <hr class="divider">
+  <div class="section-title">Danger</div>
+  <button class="btn btn-danger" onclick="confirmDeleteAll()">🗑️ Supprimer TOUS les rapports</button>
+</div>
+
+<!-- ══════════════════════════════════════
+     MODAL : RELECTURE / REVIEW
+══════════════════════════════════════ -->
+<div class="modal-overlay" id="reviewModal">
+  <div class="modal">
+    <h2>👁️ Relire & Corriger</h2>
+    <div class="review-panel" id="reviewContent"></div>
+    <div class="section-title" style="margin-top:16px">Modifier le compte rendu</div>
+    <div class="field-group">
+      <textarea id="review-cr-edit" style="min-height:120px"></textarea>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="closeReview()">✕ Annuler</button>
+      <button class="btn btn-primary" onclick="saveFromReview()">💾 Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     MODAL : DÉTAIL RAPPORT
+══════════════════════════════════════ -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal">
+    <div class="detail-header">
+      <div class="back-btn" onclick="closeDetail()">←</div>
+      <div class="detail-title" id="detail-nom"></div>
+    </div>
+    <div class="meta-chips" id="detail-meta"></div>
+    <div class="cr-text" id="detail-cr"></div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="editReport()">✏️ Modifier</button>
+      <button class="btn btn-amber" onclick="exportOneCSV()">📊 CSV</button>
+      <button class="btn btn-secondary" onclick="exportOneTXT()">📄 TXT</button>
+    </div>
+    <button class="btn btn-danger" style="margin-top:10px" onclick="deleteCurrentReport()">🗑️ Supprimer</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     MODAL : MODIFIER RAPPORT
+══════════════════════════════════════ -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <h2>✏️ Modifier le rapport</h2>
+    <div class="field-group"><label>Nom</label><input type="text" id="edit-nom"></div>
+    <div class="field-group"><label>Parcelle</label><input type="text" id="edit-parcelle"></div>
+    <div class="field-group"><label>Date</label><input type="date" id="edit-date"></div>
+    <div class="field-group"><label>Compte Rendu</label><textarea id="edit-cr" style="min-height:120px"></textarea></div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="closeEdit()">✕ Annuler</button>
+      <button class="btn btn-primary" onclick="saveEdit()">💾 Sauvegarder</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════
+// STATE
+// ══════════════════════════════════════
+let reports = [];
+let currentId = null;
+let recognition = null;
+let isRecording = false;
+let accumulated = '';
+
+const STORAGE_KEY = 'cr_terrain_v1';
+
+function load() {
+  try { reports = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch { reports = []; }
+}
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(reports));
+  updateBadge();
+}
+function updateBadge() {
+  document.getElementById('totalBadge').textContent = reports.length + ' rapport' + (reports.length > 1 ? 's' : '');
+}
+function genId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+// ══════════════════════════════════════
+// TABS
+// ══════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', ['nouveau','rapports','export'][i] === name);
+  });
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  if (name === 'rapports') renderList();
+}
+
+// ══════════════════════════════════════
+// INIT
+// ══════════════════════════════════════
+window.onload = function() {
+  load();
+  updateBadge();
+  // Set today's date
+  const d = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  document.getElementById('f-date').value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  initSpeech();
+};
+
+// ══════════════════════════════════════
+// SPEECH RECOGNITION
+// ══════════════════════════════════════
+function initSpeech() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    document.getElementById('micHint').textContent = '⚠️ Dictée non dispo (utilisez Chrome)';
+    document.getElementById('micBtn').disabled = true;
+    return;
+  }
+  recognition = new SR();
+  recognition.lang = 'fr-FR';
+  recognition.continuous = true;
+  recognition.interimResults = true;
+
+  recognition.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) { accumulated += t + ' '; }
+      else { interim = t; }
+    }
+    document.getElementById('liveBox').textContent = accumulated + interim;
+  };
+
+  recognition.onend = () => {
+    if (isRecording) {
+      // Auto-restart if still recording (mais on évite de le faire si erreur de permission)
+      try { recognition.start(); } catch(e) { finishRecording(); }
+    } else {
+      finishRecording();
+    }
+  };
+
+  recognition.onerror = (e) => {
+    if (e.error === 'no-speech') return;
+    
+    // Message clair si le micro est bloqué
+    if (e.error === 'not-allowed') {
+       showToast('⚠️ Accès au micro refusé ou impossible (nécessite HTTPS)', true);
+    } else {
+       showToast('Erreur mic: ' + e.error, true);
+    }
+    
+    // On force l'arrêt
+    isRecording = false; 
+    finishRecording();
+  };
+}
+
+function toggleRecording() {
+  if (isRecording) stopRecording();
+  else startRecording();
+}
+
+function startRecording() {
+  if (!recognition) return;
+  
+  try { 
+    // On essaie de démarrer le micro AVANT de changer l'interface
+    recognition.start(); 
+    
+    accumulated = '';
+    isRecording = true;
+    const lb = document.getElementById('liveBox');
+    lb.textContent = '';
+    lb.classList.add('visible');
+    document.getElementById('micBtn').classList.add('recording');
+    document.getElementById('micBtn').textContent = '⏹️';
+    document.getElementById('micHint').textContent = '● Dictée en cours… Appuyer pour arrêter';
+    document.getElementById('micHint').classList.add('recording-text');
+  } catch(e) {
+    showToast("Impossible de lancer la dictée (Vérifiez les permissions)", true);
+    finishRecording();
+  }
+}
+
+function stopRecording() {
+  isRecording = false;
+  try { recognition.stop(); } catch(e) { finishRecording(); }
+}
+
+function finishRecording() {
+  document.getElementById('micBtn').classList.remove('recording');
+  document.getElementById('micBtn').textContent = '🎙️';
+  document.getElementById('micHint').textContent = 'Appuyer pour dicter';
+  document.getElementById('micHint').classList.remove('recording-text');
+  document.getElementById('liveBox').classList.remove('visible');
+  if (accumulated.trim()) {
+    const ta = document.getElementById('f-cr');
+    ta.value = (ta.value ? ta.value + '\n' : '') + accumulated.trim();
+    accumulated = '';
+    showToast('Texte ajouté ✓');
+  }
+}
+
+// ══════════════════════════════════════
+// REVIEW / SAVE
+// ══════════════════════════════════════
+function getFormData() {
+  return {
+    nom: document.getElementById('f-nom').value.trim(),
+    parcelle: document.getElementById('f-parcelle').value.trim(),
+    date: document.getElementById('f-date').value,
+    cr: document.getElementById('f-cr').value.trim()
+  };
+}
+
+function showReview() {
+  const d = getFormData();
+  if (!d.nom && !d.parcelle && !d.cr) {
+    showToast('Formulaire vide', true); return;
+  }
+  const dateStr = d.date ? new Date(d.date + 'T12:00:00').toLocaleDateString('fr-FR', {weekday:'long', year:'numeric', month:'long', day:'numeric'}) : '—';
+  document.getElementById('reviewContent').innerHTML = `
+    <h3>Aperçu du rapport</h3>
+    <div class="review-row"><span class="review-key">Nom</span><span class="review-val">${esc(d.nom || '—')}</span></div>
+    <div class="review-row"><span class="review-key">Parcelle</span><span class="review-val">${esc(d.parcelle || '—')}</span></div>
+    <div class="review-row"><span class="review-key">Date</span><span class="review-val">${dateStr}</span></div>
+    <div class="review-cr">${esc(d.cr || '—')}</div>
+  `;
+  document.getElementById('review-cr-edit').value = d.cr;
+  document.getElementById('reviewModal').classList.add('open');
+}
+
+function closeReview() {
+  document.getElementById('reviewModal').classList.remove('open');
+}
+
+function saveFromReview() {
+  const corrected = document.getElementById('review-cr-edit').value.trim();
+  document.getElementById('f-cr').value = corrected;
+  closeReview();
+  saveReport();
+}
+
+function saveReport() {
+  const d = getFormData();
+  if (!d.nom && !d.parcelle && !d.cr) {
+    showToast('Rien à enregistrer', true); return;
+  }
+  const report = {
+    id: genId(),
+    nom: d.nom,
+    parcelle: d.parcelle,
+    date: d.date,
+    cr: d.cr,
+    createdAt: new Date().toISOString()
+  };
+  reports.unshift(report);
+  save();
+  clearForm();
+  showToast('Rapport enregistré ✓');
+}
+
+function clearForm() {
+  document.getElementById('f-nom').value = '';
+  document.getElementById('f-parcelle').value = '';
+  document.getElementById('f-cr').value = '';
+  document.getElementById('liveBox').textContent = '';
+  document.getElementById('liveBox').classList.remove('visible');
+  const d = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  document.getElementById('f-date').value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+}
+
+// ══════════════════════════════════════
+// LIST
+// ══════════════════════════════════════
+function renderList() {
+  const q = (document.getElementById('searchBar').value || '').toLowerCase();
+  const filtered = reports.filter(r =>
+    (r.nom||'').toLowerCase().includes(q) ||
+    (r.parcelle||'').toLowerCase().includes(q) ||
+    (r.cr||'').toLowerCase().includes(q)
+  );
+  const el = document.getElementById('reportList');
+  if (!filtered.length) {
+    el.innerHTML = `<div class="empty-state"><div class="icon">🌿</div><p>${reports.length ? 'Aucun résultat.' : 'Aucun rapport enregistré.<br>Créez votre premier rapport dans l\'onglet ✏️ Nouveau.'}</p></div>`;
+    return;
+  }
+  el.innerHTML = filtered.map(r => {
+    const dateStr = r.date ? new Date(r.date + 'T12:00:00').toLocaleDateString('fr-FR') : '';
+    return `<div class="report-card" onclick="openDetail('${r.id}')">
+      <div class="report-card-header">
+        <div class="report-card-name">${esc(r.nom || 'Sans nom')}</div>
+        <div class="report-card-date">${dateStr}</div>
+      </div>
+      <div class="report-card-parcelle">📍 ${esc(r.parcelle || 'Parcelle non définie')}</div>
+      <div class="report-card-preview">${esc(r.cr || '—')}</div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════
+// DETAIL
+// ══════════════════════════════════════
+function openDetail(id) {
+  currentId = id;
+  const r = reports.find(x => x.id === id);
+  if (!r) return;
+  const dateStr = r.date ? new Date(r.date + 'T12:00:00').toLocaleDateString('fr-FR', {weekday:'long', year:'numeric', month:'long', day:'numeric'}) : '—';
+  document.getElementById('detail-nom').textContent = r.nom || 'Sans nom';
+  document.getElementById('detail-meta').innerHTML = `
+    <div class="chip">📍 <span>${esc(r.parcelle || '—')}</span></div>
+    <div class="chip">📅 <span>${dateStr}</span></div>
+  `;
+  document.getElementById('detail-cr').textContent = r.cr || '—';
+  document.getElementById('detailModal').classList.add('open');
+}
+
+function closeDetail() {
+  document.getElementById('detailModal').classList.remove('open');
+  currentId = null;
+}
+
+function editReport() {
+  const r = reports.find(x => x.id === currentId);
+  if (!r) return;
+  document.getElementById('edit-nom').value = r.nom || '';
+  document.getElementById('edit-parcelle').value = r.parcelle || '';
+  document.getElementById('edit-date').value = r.date || '';
+  document.getElementById('edit-cr').value = r.cr || '';
+  closeDetail();
+  document.getElementById('editModal').classList.add('open');
+}
+
+function closeEdit() {
+  document.getElementById('editModal').classList.remove('open');
+}
+
+function saveEdit() {
+  const idx = reports.findIndex(x => x.id === currentId);
+  if (idx === -1) return;
+  reports[idx].nom = document.getElementById('edit-nom').value.trim();
+  reports[idx].parcelle = document.getElementById('edit-parcelle').value.trim();
+  reports[idx].date = document.getElementById('edit-date').value;
+  reports[idx].cr = document.getElementById('edit-cr').value.trim();
+  reports[idx].updatedAt = new Date().toISOString();
+  save();
+  closeEdit();
+  renderList();
+  showToast('Rapport modifié ✓');
+}
+
+function deleteCurrentReport() {
+  if (!currentId) return;
+  if (!confirm('Supprimer ce rapport ?')) return;
+  reports = reports.filter(x => x.id !== currentId);
+  save();
+  closeDetail();
+  renderList();
+  showToast('Rapport supprimé');
+}
+
+// ══════════════════════════════════════
+// EXPORT
+// ══════════════════════════════════════
+function toCSVRow(r) {
+  const escape = v => '"' + String(v||'').replace(/"/g, '""') + '"';
+  const dateStr = r.date ? new Date(r.date + 'T12:00:00').toLocaleDateString('fr-FR') : '';
+  return [r.nom, r.parcelle, dateStr, r.cr].map(escape).join(';');
+}
+
+function exportAllCSV() {
+  if (!reports.length) { showToast('Aucun rapport', true); return; }
+  const header = 'Nom;Parcelle;Date;Compte Rendu';
+  const rows = reports.map(toCSVRow);
+  const csv = '\uFEFF' + header + '\n' + rows.join('\n');
+  download('rapports_terrain.csv', csv, 'text/csv;charset=utf-8');
+  showToast('Export CSV ✓');
+}
+
+function exportAllTXT() {
+  if (!reports.length) { showToast('Aucun rapport', true); return; }
+  const txt = reports.map(r => {
+    const dateStr = r.date ? new Date(r.date+'T12:00:00').toLocaleDateString('fr-FR') : '—';
+    return `══════════════════════\nNom       : ${r.nom||'—'}\nParcelle  : ${r.parcelle||'—'}\nDate      : ${dateStr}\n──────────────────────\n${r.cr||'—'}\n`;
+  }).join('\n');
+  download('rapports_terrain.txt', txt, 'text/plain;charset=utf-8');
+  showToast('Export TXT ✓');
+}
+
+function exportOneCSV() {
+  const r = reports.find(x => x.id === currentId);
+  if (!r) return;
+  const header = 'Nom;Parcelle;Date;Compte Rendu';
+  const csv = '\uFEFF' + header + '\n' + toCSVRow(r);
+  const fname = `cr_${(r.nom||'rapport').replace(/\s+/g,'_')}_${r.date||'date'}.csv`;
+  download(fname, csv, 'text/csv;charset=utf-8');
+  showToast('Export CSV ✓');
+}
+
+function exportOneTXT() {
+  const r = reports.find(x => x.id === currentId);
+  if (!r) return;
+  const dateStr = r.date ? new Date(r.date+'T12:00:00').toLocaleDateString('fr-FR') : '—';
+  const txt = `Nom       : ${r.nom||'—'}\nParcelle  : ${r.parcelle||'—'}\nDate      : ${dateStr}\n\n${r.cr||'—'}`;
+  const fname = `cr_${(r.nom||'rapport').replace(/\s+/g,'_')}_${r.date||'date'}.txt`;
+  download(fname, txt, 'text/plain;charset=utf-8');
+  showToast('Export TXT ✓');
+}
+
+function download(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function confirmDeleteAll() {
+  if (!reports.length) { showToast('Aucun rapport', true); return; }
+  if (confirm(`Supprimer les ${reports.length} rapport(s) ? Cette action est irréversible.`)) {
+    reports = [];
+    save();
+    renderList();
+    showToast('Tous les rapports supprimés');
+  }
+}
+
+// ══════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+let toastTimer = null;
+function showToast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (isError ? ' error' : '');
+  void t.offsetWidth;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+</script>
+</body>
+</html>
