@@ -485,9 +485,6 @@
   <div class="tab" onclick="switchTab('export')">📤 Export</div>
 </div>
 
-<!-- ══════════════════════════════════════
-     VUE : NOUVEAU RAPPORT
-══════════════════════════════════════ -->
 <div class="view active" id="view-nouveau">
 
   <div class="field-group">
@@ -522,18 +519,12 @@
   <button class="btn btn-secondary" onclick="clearForm()">🗑️ Effacer le formulaire</button>
 </div>
 
-<!-- ══════════════════════════════════════
-     VUE : LISTE DES RAPPORTS
-══════════════════════════════════════ -->
 <div class="view" id="view-rapports">
   <input class="search-bar" id="searchBar" type="text" placeholder="🔍 Rechercher par nom, parcelle…" oninput="renderList()">
   <div id="reportList"></div>
 </div>
 
-<!-- ══════════════════════════════════════
-     VUE : EXPORT
-══════════════════════════════════════ -->
-<div class="view" id="export-view" id="view-export">
+<div class="view" id="view-export">
   <div class="section-title">Exporter tous les rapports</div>
   <div class="info-box">
     <strong>CSV (Tableur)</strong> — Ouvre dans Excel, LibreOffice, Google Sheets.<br>
@@ -556,9 +547,6 @@
   <button class="btn btn-danger" onclick="confirmDeleteAll()">🗑️ Supprimer TOUS les rapports</button>
 </div>
 
-<!-- ══════════════════════════════════════
-     MODAL : RELECTURE / REVIEW
-══════════════════════════════════════ -->
 <div class="modal-overlay" id="reviewModal">
   <div class="modal">
     <h2>👁️ Relire & Corriger</h2>
@@ -574,9 +562,6 @@
   </div>
 </div>
 
-<!-- ══════════════════════════════════════
-     MODAL : DÉTAIL RAPPORT
-══════════════════════════════════════ -->
 <div class="modal-overlay" id="detailModal">
   <div class="modal">
     <div class="detail-header">
@@ -594,9 +579,6 @@
   </div>
 </div>
 
-<!-- ══════════════════════════════════════
-     MODAL : MODIFIER RAPPORT
-══════════════════════════════════════ -->
 <div class="modal-overlay" id="editModal">
   <div class="modal">
     <h2>✏️ Modifier le rapport</h2>
@@ -611,7 +593,6 @@
   </div>
 </div>
 
-<!-- TOAST -->
 <div class="toast" id="toast"></div>
 
 <script>
@@ -659,12 +640,39 @@ function switchTab(name) {
 window.onload = function() {
   load();
   updateBadge();
-  // Set today's date
   const d = new Date();
   const pad = n => String(n).padStart(2,'0');
   document.getElementById('f-date').value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   initSpeech();
 };
+
+// ══════════════════════════════════════
+// NETTOYAGE INTELLIGENT
+// ══════════════════════════════════════
+function cleanSpeechText(text) {
+  if (!text) return "";
+  let cleaned = text;
+
+  // 1. Supprime les mots doublons immédiats (ex: "le le" -> "le")
+  cleaned = cleaned.replace(/\b(\w+)\s+\1\b/gi, "$1");
+
+  // 2. Supprime les phrases ou segments répétés (ex: "il fait beau il fait beau")
+  // Cherche des groupes de 5 caractères ou plus qui se répètent
+  cleaned = cleaned.replace(/(.{5,})\s+\1/gi, "$1");
+
+  // 3. Supprime les tics de langage courants
+  const fillers = /\b(euh|hum|voilà|donc|alors)\b/gi;
+  cleaned = cleaned.replace(fillers, "");
+
+  // 4. Nettoyage espaces et ponctuation
+  cleaned = cleaned.replace(/\s\s+/g, ' ').trim();
+
+  // 5. Majuscule au début
+  if (cleaned.length > 0) {
+    cleaned = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  }
+  return cleaned;
+}
 
 // ══════════════════════════════════════
 // SPEECH RECOGNITION
@@ -676,45 +684,36 @@ function initSpeech() {
     document.getElementById('micBtn').disabled = true;
     return;
   }
-  
   recognition = new SR();
   recognition.lang = 'fr-FR';
-  recognition.continuous = true; // Garde le micro ouvert
-  recognition.interimResults = true; // Permet de voir le texte s'écrire en direct
+  recognition.continuous = true;
+  recognition.interimResults = true;
 
   recognition.onresult = (e) => {
-    let interimTranscript = '';
+    let interim = '';
+    let newlyFinal = '';
     
-    // On boucle sur tous les résultats depuis le début de la session actuelle
-    for (let i = e.resultIndex; i < e.results.length; ++i) {
-      if (e.results[i].isFinal) {
-        // Si le mot est définitif, on l'ajoute au texte principal
-        const finalChunk = e.results[i][0].transcript;
-        accumulated += finalChunk + ' ';
-      } else {
-        // Sinon, on le stocke dans le tampon temporaire
-        interimTranscript += e.results[i][0].transcript;
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) { 
+        newlyFinal += t + ' '; 
+      } else { 
+        interim = t; 
       }
     }
-
-    // Affichage dans la zone de texte en direct
-    // On affiche le texte validé + ce qui est en train d'être dit
-    document.getElementById('liveBox').textContent = interimTranscript;
     
-    // On met à jour le textarea au fur et à mesure avec le texte validé
-    const ta = document.getElementById('f-cr');
-    ta.value = accumulated.trim() + (interimTranscript ? '\n[... ' + interimTranscript + ']' : '');
+    // On ajoute le nouveau texte final en évitant les doublons bruts
+    if (newlyFinal) {
+        accumulated += newlyFinal;
+    }
+
+    // Affichage live box (texte brut pour fluidité)
+    document.getElementById('liveBox').textContent = (accumulated + interim).trim();
   };
 
   recognition.onend = () => {
-    // Si l'utilisateur n'a pas appuyé sur STOP, on relance
-    // Mais on ne rajoute PAS le texte une deuxième fois ici
     if (isRecording) {
-      try { 
-        recognition.start(); 
-      } catch(e) { 
-        console.log("Relance du micro...");
-      }
+      try { recognition.start(); } catch(err) { finishRecording(); }
     } else {
       finishRecording();
     }
@@ -723,7 +722,7 @@ function initSpeech() {
   recognition.onerror = (e) => {
     if (e.error === 'no-speech') return;
     if (e.error === 'not-allowed') {
-       showToast('⚠️ Micro bloqué. Vérifiez les réglages HTTPS.', true);
+       showToast('⚠️ Accès au micro refusé (nécessite HTTPS)', true);
     }
     isRecording = false; 
     finishRecording();
@@ -737,20 +736,17 @@ function toggleRecording() {
 
 function startRecording() {
   if (!recognition) return;
-  
   try { 
-    // On réinitialise la session de dictée
-    accumulated = document.getElementById('f-cr').value; 
-    if (accumulated.length > 0) accumulated += ' '; 
-    
     recognition.start(); 
-    
+    accumulated = '';
     isRecording = true;
-    document.getElementById('liveBox').textContent = '';
-    document.getElementById('liveBox').classList.add('visible');
+    const lb = document.getElementById('liveBox');
+    lb.textContent = '';
+    lb.classList.add('visible');
     document.getElementById('micBtn').classList.add('recording');
     document.getElementById('micBtn').textContent = '⏹️';
     document.getElementById('micHint').textContent = '● Dictée en cours…';
+    document.getElementById('micHint').classList.add('recording-text');
   } catch(e) {
     finishRecording();
   }
@@ -758,19 +754,26 @@ function startRecording() {
 
 function stopRecording() {
   isRecording = false;
-  try { recognition.stop(); } catch(e) { finishRecording(); }
+  try { recognition.stop(); } catch(e) {}
+  // Le nettoyage se fera dans finishRecording via onend
 }
 
 function finishRecording() {
-  isRecording = false;
   document.getElementById('micBtn').classList.remove('recording');
   document.getElementById('micBtn').textContent = '🎙️';
   document.getElementById('micHint').textContent = 'Appuyer pour dicter';
+  document.getElementById('micHint').classList.remove('recording-text');
   document.getElementById('liveBox').classList.remove('visible');
   
-  // Nettoyage final du texte (enlever les balises de prévisualisation)
-  const ta = document.getElementById('f-cr');
-  ta.value = accumulated.trim();
+  if (accumulated.trim()) {
+    const ta = document.getElementById('f-cr');
+    // APPLICATION DU NETTOYAGE INTELLIGENT
+    const cleaned = cleanSpeechText(accumulated);
+    
+    ta.value = (ta.value ? ta.value + '\n' : '') + cleaned;
+    accumulated = '';
+    showToast('Texte nettoyé et ajouté ✓');
+  }
 }
 
 // ══════════════════════════════════════
@@ -855,7 +858,7 @@ function renderList() {
   );
   const el = document.getElementById('reportList');
   if (!filtered.length) {
-    el.innerHTML = `<div class="empty-state"><div class="icon">🌿</div><p>${reports.length ? 'Aucun résultat.' : 'Aucun rapport enregistré.<br>Créez votre premier rapport dans l\'onglet ✏️ Nouveau.'}</p></div>`;
+    el.innerHTML = `<div class="empty-state"><div class="icon">🌿</div><p>${reports.length ? 'Aucun résultat.' : 'Aucun rapport enregistré.'}</p></div>`;
     return;
   }
   el.innerHTML = filtered.map(r => {
@@ -947,7 +950,6 @@ function exportAllCSV() {
   const rows = reports.map(toCSVRow);
   const csv = '\uFEFF' + header + '\n' + rows.join('\n');
   download('rapports_terrain.csv', csv, 'text/csv;charset=utf-8');
-  showToast('Export CSV ✓');
 }
 
 function exportAllTXT() {
@@ -957,7 +959,6 @@ function exportAllTXT() {
     return `══════════════════════\nNom       : ${r.nom||'—'}\nParcelle  : ${r.parcelle||'—'}\nDate      : ${dateStr}\n──────────────────────\n${r.cr||'—'}\n`;
   }).join('\n');
   download('rapports_terrain.txt', txt, 'text/plain;charset=utf-8');
-  showToast('Export TXT ✓');
 }
 
 function exportOneCSV() {
@@ -965,9 +966,8 @@ function exportOneCSV() {
   if (!r) return;
   const header = 'Nom;Parcelle;Date;Compte Rendu';
   const csv = '\uFEFF' + header + '\n' + toCSVRow(r);
-  const fname = `cr_${(r.nom||'rapport').replace(/\s+/g,'_')}_${r.date||'date'}.csv`;
+  const fname = `cr_${(r.nom||'rapport').replace(/\s+/g,'_')}.csv`;
   download(fname, csv, 'text/csv;charset=utf-8');
-  showToast('Export CSV ✓');
 }
 
 function exportOneTXT() {
@@ -975,9 +975,8 @@ function exportOneTXT() {
   if (!r) return;
   const dateStr = r.date ? new Date(r.date+'T12:00:00').toLocaleDateString('fr-FR') : '—';
   const txt = `Nom       : ${r.nom||'—'}\nParcelle  : ${r.parcelle||'—'}\nDate      : ${dateStr}\n\n${r.cr||'—'}`;
-  const fname = `cr_${(r.nom||'rapport').replace(/\s+/g,'_')}_${r.date||'date'}.txt`;
+  const fname = `cr_${(r.nom||'rapport').replace(/\s+/g,'_')}.txt`;
   download(fname, txt, 'text/plain;charset=utf-8');
-  showToast('Export TXT ✓');
 }
 
 function download(filename, content, mimeType) {
@@ -989,15 +988,16 @@ function download(filename, content, mimeType) {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  showToast('Téléchargement lancé ✓');
 }
 
 function confirmDeleteAll() {
   if (!reports.length) { showToast('Aucun rapport', true); return; }
-  if (confirm(`Supprimer les ${reports.length} rapport(s) ? Cette action est irréversible.`)) {
+  if (confirm(`Supprimer les ${reports.length} rapport(s) ?`)) {
     reports = [];
     save();
     renderList();
-    showToast('Tous les rapports supprimés');
+    showToast('Tout a été supprimé');
   }
 }
 
@@ -1019,7 +1019,6 @@ function showToast(msg, isError = false) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
 }
 
-// Close modals on overlay click
 document.querySelectorAll('.modal-overlay').forEach(overlay => {
   overlay.addEventListener('click', e => {
     if (e.target === overlay) overlay.classList.remove('open');
