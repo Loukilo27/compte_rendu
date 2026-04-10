@@ -603,7 +603,11 @@ let reports = [];
 let currentId = null;
 let recognition = null;
 let isRecording = false;
-let accumulated = '';
+// committed = texte verrouillé des sessions précédentes
+// sessionFinals = texte final de la session EN COURS uniquement
+let committed = '';
+let sessionFinals = '';
+let accumulated = ''; // conservé pour compatibilité finishRecording
 
 const STORAGE_KEY = 'cr_terrain_v1';
 
@@ -675,8 +679,84 @@ function cleanSpeechText(text) {
 }
 
 // ══════════════════════════════════════
-// SPEECH RECOGNITION
+// SPEECH RECOGNITION — anti-doublon
 // ══════════════════════════════════════
+// Principe : chaque redémarrage de session repart d'un objet neuf.
+// "committed" verrouille le texte des sessions passées.
+// "sessionFinals" ne contient QUE les résultats finaux de la session active.
+// Ainsi, même si Chrome rejoue des résultats à la reconnexion, ils tombent
+// dans un sessionFinals vide et ne dupliquent rien.
+
+function buildRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+
+  const r = new SR();
+  r.lang = 'fr-FR';
+  r.continuous = false;      // session courte = moins de dérives
+  r.interimResults = true;
+  r.maxAlternatives = 1;
+
+  r.onresult = (e) => {
+    let interim = '';
+    // Repart toujours de 0 car c'est une session fraîche
+    for (let i = 0; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) {
+        // N'ajouter que si ce token n'est pas déjà à la fin de sessionFinals
+        // (double-check contre les rares replays Chrome)
+        const trimmed = t.trim();
+        if (trimmed && !sessionFinals.trimEnd().endsWith(trimmed)) {
+          sessionFinals += trimmed + ' ';
+        }
+      } else {
+        interim = t;
+      }
+    }
+    document.getElementById('liveBox').textContent =
+      (committed + sessionFinals + interim).trim();
+  };
+
+  r.onend = () => {
+    if (!isRecording) {
+      finishRecording();
+      return;
+    }
+    // Verrouiller la session terminée avant de recréer un objet neuf
+    committed += sessionFinals;
+    sessionFinals = '';
+    // Recréer un objet recognition pour repartir sans historique
+    recognition = buildRecognition();
+    if (recognition) {
+      try { recognition.start(); } catch (err) { finishRecording(); }
+    } else {
+      finishRecording();
+    }
+  };
+
+  r.onerror = (e) => {
+    if (e.error === 'no-speech') {
+      // Silence : on verrouille et on redémarre proprement
+      committed += sessionFinals;
+      sessionFinals = '';
+      recognition = buildRecognition();
+      if (isRecording && recognition) {
+        try { recognition.start(); } catch (err) { finishRecording(); }
+      } else {
+        finishRecording();
+      }
+      return;
+    }
+    if (e.error === 'not-allowed') {
+      showToast('⚠️ Accès au micro refusé', true);
+    }
+    isRecording = false;
+    finishRecording();
+  };
+
+  return r;
+}
+
 function initSpeech() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
@@ -684,49 +764,7 @@ function initSpeech() {
     document.getElementById('micBtn').disabled = true;
     return;
   }
-  recognition = new SR();
-  recognition.lang = 'fr-FR';
-  recognition.continuous = true;
-  recognition.interimResults = true;
-
-  recognition.onresult = (e) => {
-    let interim = '';
-    let newlyFinal = '';
-    
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const t = e.results[i][0].transcript;
-      if (e.results[i].isFinal) { 
-        newlyFinal += t + ' '; 
-      } else { 
-        interim = t; 
-      }
-    }
-    
-    // On ajoute le nouveau texte final en évitant les doublons bruts
-    if (newlyFinal) {
-        accumulated += newlyFinal;
-    }
-
-    // Affichage live box (texte brut pour fluidité)
-    document.getElementById('liveBox').textContent = (accumulated + interim).trim();
-  };
-
-  recognition.onend = () => {
-    if (isRecording) {
-      try { recognition.start(); } catch(err) { finishRecording(); }
-    } else {
-      finishRecording();
-    }
-  };
-
-  recognition.onerror = (e) => {
-    if (e.error === 'no-speech') return;
-    if (e.error === 'not-allowed') {
-       showToast('⚠️ Accès au micro refusé (nécessite HTTPS)', true);
-    }
-    isRecording = false; 
-    finishRecording();
-  };
+  recognition = buildRecognition();
 }
 
 function toggleRecording() {
@@ -735,27 +773,25 @@ function toggleRecording() {
 }
 
 function startRecording() {
-  if (!recognition) return;
-  try { 
-    recognition.start(); 
-    accumulated = '';
-    isRecording = true;
-    const lb = document.getElementById('liveBox');
-    lb.textContent = '';
-    lb.classList.add('visible');
-    document.getElementById('micBtn').classList.add('recording');
-    document.getElementById('micBtn').textContent = '⏹️';
-    document.getElementById('micHint').textContent = '● Dictée en cours…';
-    document.getElementById('micHint').classList.add('recording-text');
-  } catch(e) {
-    finishRecording();
-  }
+  if (!recognition) { initSpeech(); }
+  // Réinitialise tous les buffers pour une nouvelle dictée
+  committed = '';
+  sessionFinals = '';
+  accumulated = '';
+  isRecording = true;
+  const lb = document.getElementById('liveBox');
+  lb.textContent = '';
+  lb.classList.add('visible');
+  document.getElementById('micBtn').classList.add('recording');
+  document.getElementById('micBtn').textContent = '⏹️';
+  document.getElementById('micHint').textContent = '● Dictée en cours… Appuyer pour arrêter';
+  document.getElementById('micHint').classList.add('recording-text');
+  try { recognition.start(); } catch(e) { finishRecording(); }
 }
 
 function stopRecording() {
   isRecording = false;
-  try { recognition.stop(); } catch(e) {}
-  // Le nettoyage se fera dans finishRecording via onend
+  try { recognition.stop(); } catch(e) { finishRecording(); }
 }
 
 function finishRecording() {
@@ -764,15 +800,18 @@ function finishRecording() {
   document.getElementById('micHint').textContent = 'Appuyer pour dicter';
   document.getElementById('micHint').classList.remove('recording-text');
   document.getElementById('liveBox').classList.remove('visible');
-  
-  if (accumulated.trim()) {
+
+  // Fusionner tout ce qui reste
+  const fullText = (committed + sessionFinals).trim();
+  committed = '';
+  sessionFinals = '';
+  accumulated = '';
+
+  if (fullText) {
     const ta = document.getElementById('f-cr');
-    // APPLICATION DU NETTOYAGE INTELLIGENT
-    const cleaned = cleanSpeechText(accumulated);
-    
+    const cleaned = cleanSpeechText(fullText);
     ta.value = (ta.value ? ta.value + '\n' : '') + cleaned;
-    accumulated = '';
-    showToast('Texte nettoyé et ajouté ✓');
+    showToast('Texte ajouté ✓');
   }
 }
 
